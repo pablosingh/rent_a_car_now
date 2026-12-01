@@ -4,6 +4,7 @@ import com.digitalhouse.rentacarnow.entity.Car;
 import com.digitalhouse.rentacarnow.entity.Reservation;
 import com.digitalhouse.rentacarnow.entity.ReservationStatus;
 import com.digitalhouse.rentacarnow.entity.User;
+import com.digitalhouse.rentacarnow.event.ReservationCreatedEvent;
 import com.digitalhouse.rentacarnow.exception.ConflictException;
 import com.digitalhouse.rentacarnow.repository.CarRepository;
 import com.digitalhouse.rentacarnow.repository.ReservationRepository;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,13 +43,15 @@ public class ReservationServiceImpl implements ReservationService {
     private final UserRepository userRepository;
     private final EntityManager entityManager;
     private final PermissionService permissionService;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public ReservationServiceImpl(ReservationRepository reservationRepository, CarRepository carRepository, UserRepository userRepository, EntityManager entityManager, PermissionService permissionService) {
+    public ReservationServiceImpl(ReservationRepository reservationRepository, CarRepository carRepository, UserRepository userRepository, EntityManager entityManager, PermissionService permissionService, ApplicationEventPublisher eventPublisher) {
         this.reservationRepository = reservationRepository;
         this.carRepository = carRepository;
         this.userRepository = userRepository;
         this.entityManager = entityManager;
         this.permissionService = permissionService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -183,7 +187,9 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setCreatedAt(Instant.now());
         reservation.setCar(car);
         reservation.setUser(user);
-        return reservationRepository.save(reservation);
+        Reservation saved = reservationRepository.save(reservation);
+        eventPublisher.publishEvent(new ReservationCreatedEvent(saved));
+        return saved;
     }
 
     @Override
