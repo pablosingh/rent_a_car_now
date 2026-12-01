@@ -10,6 +10,10 @@ import com.digitalhouse.rentacarnow.entity.Car;
 import com.digitalhouse.rentacarnow.security.CurrentUserService;
 import com.digitalhouse.rentacarnow.service.CarService;
 import com.digitalhouse.rentacarnow.service.ReservationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -23,6 +27,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+@Tag(name = "Autos", description = "Catálogo de autos: búsqueda pública y gestión (crear, editar, borrar, imágenes).")
 @RestController
 @RequestMapping("/api/cars")
 public class CarController {
@@ -36,15 +41,17 @@ public class CarController {
         this.currentUserService = currentUserService;
     }
 
+    @Operation(summary = "Listar autos (paginado)",
+            description = "Devuelve autos paginados. Los filtros se resuelven en el backend.")
     @GetMapping
     public ApiResponse<PageResponse<Car>> findAll(
-            @RequestParam(required = false) Boolean available,
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) Long ownerId,
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String feature,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @Parameter(description = "Solo autos disponibles para reservar") @RequestParam(required = false) Boolean available,
+            @Parameter(description = "Nombre exacto de la categoría", example = "SUV") @RequestParam(required = false) String category,
+            @Parameter(description = "Filtra por dueño") @RequestParam(required = false) Long ownerId,
+            @Parameter(description = "Búsqueda por marca/modelo/categoría/feature (sin acentos en categoría/feature)", example = "toyota") @RequestParam(required = false) String q,
+            @Parameter(description = "Nombre de la feature", example = "Aire acondicionado") @RequestParam(required = false) String feature,
+            @Parameter(description = "Inicio del rango de disponibilidad (ISO-8601)") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @Parameter(description = "Fin del rango de disponibilidad (ISO-8601)") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @PageableDefault(size = 10) Pageable pageable) {
         Page<Car> page = ownerId != null
                 ? carService.findByOwner(ownerId, pageable)
@@ -52,39 +59,56 @@ public class CarController {
         return ApiResponse.success(PageResponse.from(page));
     }
 
+    @Operation(summary = "Autos aleatorios",
+            description = "Devuelve hasta `limit` autos al azar (máximo 50).")
     @GetMapping("/random")
     public ApiResponse<List<Car>> findRandom(
-            @RequestParam(required = false) Integer limit,
-            @RequestParam(required = false) Boolean available,
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) String feature,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+            @Parameter(description = "Cantidad de autos (máx 50)", example = "10") @RequestParam(required = false) Integer limit,
+            @Parameter(description = "Solo autos disponibles") @RequestParam(required = false) Boolean available,
+            @Parameter(description = "Nombre exacto de la categoría", example = "SUV") @RequestParam(required = false) String category,
+            @Parameter(description = "Búsqueda por marca/modelo/categoría/feature", example = "electric") @RequestParam(required = false) String q,
+            @Parameter(description = "Nombre de la feature", example = "Bluetooth") @RequestParam(required = false) String feature,
+            @Parameter(description = "Inicio del rango de disponibilidad (ISO-8601)") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @Parameter(description = "Fin del rango de disponibilidad (ISO-8601)") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         return ApiResponse.success(carService.findRandom(limit, available, category, q, feature, from, to));
     }
 
+    @Operation(summary = "Detalle de un auto por patente")
     @GetMapping("/{plate}")
-    public ApiResponse<Car> findByPlate(@PathVariable String plate) {
+    public ApiResponse<Car> findByPlate(@Parameter(description = "Patente del auto", example = "AB123CD") @PathVariable String plate) {
         return ApiResponse.success(carService.findByPlate(plate));
     }
 
+    @Operation(summary = "Disponibilidad de un auto",
+            description = "Rangos reservados (sin datos personales) de un auto, opcionalmente acotados por `from`/`to`.")
     @GetMapping("/{carId}/availability")
     public ApiResponse<List<AvailabilitySlot>> availability(
-            @PathVariable Long carId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+            @Parameter(description = "Id del auto") @PathVariable Long carId,
+            @Parameter(description = "Inicio del rango (ISO-8601)") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @Parameter(description = "Fin del rango (ISO-8601)") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         return ApiResponse.success(reservationService.findAvailability(carId, from, to));
     }
 
+    @Operation(summary = "Contacto WhatsApp del dueño",
+            description = "Requiere sesión y tener una reserva del auto (o ser staff del auto / ADMIN). HTTP 403 sin reserva, 404 si el dueño no registró teléfono.")
+    @SecurityRequirement(name = "bearerAuth")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "No autenticado")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Sin reserva del auto")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "El dueño no registró teléfono")
     @GetMapping("/{carId}/contact")
-    public ApiResponse<OwnerContactResponse> contact(@PathVariable Long carId) {
+    public ApiResponse<OwnerContactResponse> contact(@Parameter(description = "Id del auto") @PathVariable Long carId) {
         return ApiResponse.success(reservationService.getContactByCar(carId, currentUserService.currentUser()));
     }
 
+    @Operation(summary = "Crear un auto",
+            description = "OWNER crea para sí mismo, EMPLOYEE para el owner de su cuenta y ADMIN debe indicar `ownerId`.")
+    @SecurityRequirement(name = "bearerAuth")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Datos inválidos")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "No autenticado")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Categoría o features inexistentes")
     @PostMapping
     public ApiResponse<Car> createCar(@Valid @RequestBody CarRequest request,
-                                      @RequestParam(required = false) Long ownerId) {
+                                      @Parameter(description = "Id del dueño (obligatorio solo para ADMIN)") @RequestParam(required = false) Long ownerId) {
         Set<Long> featureIds = request.features() != null
                 ? request.features().stream().map(f -> f.id()).collect(Collectors.toSet())
                 : Set.of();
@@ -94,14 +118,26 @@ public class CarController {
                 featureIds, ownerId, currentUserService.currentUser()));
     }
 
+    @Operation(summary = "Borrar un auto por id")
+    @SecurityRequirement(name = "bearerAuth")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "No autenticado")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Sin permiso")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Auto inexistente")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> deleteCarById(@PathVariable Long id) {
+    public ApiResponse<Void> deleteCarById(@Parameter(description = "Id del auto") @PathVariable Long id) {
         carService.deleteCarById(id, currentUserService.currentUser());
         return ApiResponse.success(null);
     }
 
+    @Operation(summary = "Actualizar un auto por patente")
+    @SecurityRequirement(name = "bearerAuth")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Datos inválidos")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "No autenticado")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Sin permiso")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Auto inexistente")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Categoría o features inexistentes")
     @PutMapping("/{plate}")
-    public ApiResponse<Car> updateCar(@PathVariable String plate,
+    public ApiResponse<Car> updateCar(@Parameter(description = "Patente del auto", example = "AB123CD") @PathVariable String plate,
                                       @Valid @RequestBody CarUpdateRequest request) {
         Set<Long> featureIds = request.features() != null
                 ? request.features().stream().map(f -> f.id()).collect(Collectors.toSet())
@@ -112,15 +148,23 @@ public class CarController {
                 categoryId, featureIds, currentUserService.currentUser()));
     }
 
+    @Operation(summary = "Subir una imagen del auto", description = "multipart/form-data con el campo `file`.")
+    @SecurityRequirement(name = "bearerAuth")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "No autenticado")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Auto inexistente")
     @PostMapping("/{plate}/images")
-    public ApiResponse<Car> uploadImage(@PathVariable String plate,
-                                        @RequestParam("file") MultipartFile file) {
+    public ApiResponse<Car> uploadImage(@Parameter(description = "Patente del auto", example = "AB123CD") @PathVariable String plate,
+                                        @Parameter(description = "Archivo de imagen") @RequestParam("file") MultipartFile file) {
         return ApiResponse.success(carService.uploadImage(plate, file, currentUserService.currentUser()));
     }
 
+    @Operation(summary = "Borrar una imagen del auto")
+    @SecurityRequirement(name = "bearerAuth")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "No autenticado")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Auto o imagen inexistente")
     @DeleteMapping("/{plate}/images")
-    public ApiResponse<Car> deleteImage(@PathVariable String plate,
-                                        @RequestParam String imagePath) {
+    public ApiResponse<Car> deleteImage(@Parameter(description = "Patente del auto", example = "AB123CD") @PathVariable String plate,
+                                        @Parameter(description = "Path de la imagen a borrar", example = "/uploads/abc.jpg") @RequestParam String imagePath) {
         carService.deleteImage(plate, imagePath, currentUserService.currentUser());
         return ApiResponse.success(carService.findByPlate(plate));
     }
