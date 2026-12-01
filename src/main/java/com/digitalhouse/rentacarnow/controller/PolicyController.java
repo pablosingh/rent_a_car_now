@@ -35,7 +35,7 @@ public class PolicyController {
         return ApiResponse.success(policyService.findById(id));
     }
 
-    @Operation(summary = "Política por slug (público)", example = "reservas-tarifas")
+    @Operation(summary = "Política por slug (público)")
     @GetMapping("/slug/{slug}")
     public ApiResponse<Policy> findBySlug(@Parameter(description = "Slug de la política", example = "reservas-tarifas") @PathVariable String slug) {
         return ApiResponse.success(policyService.findBySlug(slug));
