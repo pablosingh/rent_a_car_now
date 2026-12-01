@@ -29,7 +29,7 @@ API REST para la gestión de alquiler de autos. Permite a los usuarios registrar
 ### 📦 Cloná el repositorio
 
 ```bash
-git clone <url-del-repo-backend>
+git clone https://github.com/pablosingh/rent_a_car_now.git
 cd rentacarnow
 ```
 
@@ -78,7 +78,7 @@ El proyecto usa variables de entorno con defaults. Para sobreescribirlas podés:
 | `APP_UPLOAD_DIR` | `D:/Codigo/proy_final_dh/uploads/cars` |
 | `SPRING_MAIL_HOST` | `smtp-relay.brevo.com` |
 | `SPRING_MAIL_PORT` | `587` |
-| `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` | vacío |
+| `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` | -- |
 | `APP_MAIL_FROM` | `no-reply@rentacarnow.com` |
 | `APP_MAIL_ENABLED` | `true` |
 | `APP_FRONTEND_URL` | `http://localhost:5173` |
@@ -189,7 +189,7 @@ El backend está preparado para correr en contenedores (`Dockerfile.dev`). Para 
 
 ## 👤 Autores
 
-- Completar con los integrantes del equipo.
+Pablo Roberto Singh
 
 ---
 
@@ -204,4 +204,4 @@ MIT
 ¿Encontraste un bug o tenés una sugerencia?
 
 - 🐛 Reportar bug en el issue tracker del repo
-- 📧 Email: soporte@rentacarnow.com
+- 📧 Email: pablo22_4@hotmail.com
